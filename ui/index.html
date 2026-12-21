@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Warmane Raid Inspector — ΜΟΛΩΝ ΛΑΒΕ Edition</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Custom Frameless Titlebar -->
+    <header class="titlebar" data-tauri-drag-region>
+      <div id="brandHomeTrigger" class="brand no-drag" title="На головний дашборд (ΜΟΛΩΝ ΛΑΒΕ)" style="cursor:pointer">
+        <img class="brand-icon" src="assets/molon-crest.png" alt="ML" />
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <span class="brand-title">WARMANE INSPECTOR</span>
+            <span class="molon-mini-pill">ΜΟΛΩΝ ΛΑΒΕ</span>
+          </div>
+          <span class="brand-sub">WotLK 3.3.5a Raid Leader &amp; Council Suite</span>
+        </div>
+      </div>
+
+      <div class="search-bar no-drag">
+        <select id="realmSelect" title="Реалм Warmane">
+          <option value="Lordaeron">Lordaeron</option>
+          <option value="Icecrown">Icecrown</option>
+          <option value="Onyxia">Onyxia</option>
+          <option value="Blackrock">Blackrock</option>
+        </select>
+        <div class="trigram-input-wrap" style="flex:1">
+          <input id="charInput" type="text" placeholder="Пошук персонажа за ніком..." autocomplete="off" />
+          <div id="headerCharSuggest" class="trigram-dropdown hidden"></div>
+        </div>
+        <button id="inspectBtn" class="btn btn-primary">Інспект</button>
+        <button id="refreshBtn" class="btn btn-icon" title="Оновити без кешу (Force Refresh)">↻</button>
+      </div>
+
+      <div class="titlebar-controls no-drag">
+        <button id="homeDashBtn" class="btn btn-icon" title="Головний дашборд">🏠</button>
+        <span id="clipIndicator" class="pill-indicator active" title="Автоперехоплення з WoW адону (WI:Нік) та Armory URL">📋 Live</span>
+        <button id="pinBtn" class="btn btn-icon" title="Закріпити поверх гри (Always on Top)">📌</button>
+        <div class="opacity-wrap" title="Прозорість вікна">
+          <input id="opacityRange" type="range" min="55" max="100" value="97" />
+        </div>
+        <span class="hotkey-tag" title="Глобальна клавіша показати/сховати">Alt+I</span>
+        <button class="win-btn" data-win="minimize" title="Згорнути" aria-label="Згорнути">
+          <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="1.5" y1="6.5" x2="10.5" y2="6.5" /></svg>
+        </button>
+        <button class="win-btn" data-win="maximize" title="На весь екран" aria-label="На весь екран">
+          <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><rect x="1.75" y="1.75" width="8.5" height="8.5" rx="1" /></svg>
+        </button>
+        <button class="win-btn win-close" data-win="close" title="Закрити вікно" aria-label="Закрити вікно">
+          <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="2" y1="2" x2="10" y2="10" /><line x1="10" y1="2" x2="2" y2="10" /></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="nav-tabs">
+      <button class="nav-tab active" data-tab="character">
+        <img src="https://cdn.warmane.com/wotlk/icons/medium/inv_helmet_152.jpg" alt="" />
+        <span>Інспект &amp; Аудит</span>
+      </button>
+      <button class="nav-tab" data-tab="talents">
+        <img src="https://cdn.warmane.com/wotlk/icons/medium/ability_marksmanship.jpg" alt="" />
+        <span>Таланти</span>
+      </button>
+      <button class="nav-tab" data-tab="raids">
+        <img src="https://cdn.warmane.com/wotlk/icons/medium/achievement_dungeon_frozenthrone.jpg" alt="" />
+        <span>Рейди WotLK</span>
+      </button>
+      <button class="nav-tab" data-tab="queue">
+        <img src="https://cdn.warmane.com/wotlk/icons/medium/inv_misc_groupneedmore.jpg" alt="" />
+        <span>Конструктор рейду</span>
+        <span id="queueCountBadge" class="tab-badge hidden">0</span>
+      </button>
+      <button class="nav-tab" data-tab="guild">
+        <img src="https://cdn.warmane.com/wotlk/icons/medium/inv_shirt_guildtabard_01.jpg" alt="" />
+        <span id="guildTabLabel">Гільдії</span>
+      </button>
+      <button class="nav-tab" data-tab="council">
+        <img src="assets/molon-crest.png" alt="" />
+        <span>Консул Лут</span>
+        <span id="councilTodoBadge" class="tab-badge hidden">0</span>
+      </button>
+      <button class="nav-tab" data-tab="history">
+        <img src="https://cdn.warmane.com/wotlk/icons/medium/inv_misc_pocketwatch_01.jpg" alt="" />
+        <span>Історія</span>
+        <span id="historyCountBadge" class="tab-badge hidden">0</span>
+      </button>
+      <button class="nav-tab" data-tab="settings">
+        <img src="https://cdn.warmane.com/wotlk/icons/medium/trade_engineering.jpg" alt="" />
+        <span>Налаштування</span>
+      </button>
+    </nav>
+
+    <!-- Floating Toast Overlay (never shifts navigation layout!) -->
+    <div id="statusToast" class="status-toast hidden"></div>
+
+    <!-- Main Scrollable Content -->
+    <main class="main-content">
+      <!-- Loading Overlay -->
+      <div id="loadingOverlay" class="loading-overlay hidden">
+        <div class="spinner"></div>
+        <div id="loadingText" class="loading-text">Завантаження даних з Warmane Armory...</div>
+      </div>
+
+      <!-- TAB 1: HOME DASHBOARD & CHARACTER PAPERDOLL -->
+      <section id="tab-character" class="tab-panel active">
+        <!-- Home Dashboard (shown on startup or when clicking Home/Crest) -->
+        <div id="charEmptyState" class="home-dashboard">
+          <div class="molon-hero-banner">
+            <div class="molon-hero-bg"></div>
+            <div class="molon-hero-overlay">
+              <div class="molon-identity-block">
+                <img class="molon-hero-crest" src="assets/molon-crest.png" alt="Molon Labe Crest" />
+                <div>
+                  <div class="molon-greek-tag">ΜΟΛΩΝ ΛΑΒΕ</div>
+                  <h1 class="molon-hero-title">Командний центр Рейд-Лідера</h1>
+                  <p class="molon-hero-desc">Миттєвий аудит екіпірування WotLK 3.3.5a, аналітика будь-яких гільдій Warmane, планування Консул Луту 25ppl та живий міст із клієнтом гри.</p>
+                </div>
+              </div>
+              <div class="molon-hero-stats" id="dashQuickStats">
+                <div class="dash-stat-pill">
+                  <span class="dash-stat-val" id="dashHistoryCount">0</span>
+                  <span class="dash-stat-lbl">Перевірено гравців</span>
+                </div>
+                <div class="dash-stat-pill">
+                  <span class="dash-stat-val" id="dashCouncilCount">0</span>
+                  <span class="dash-stat-lbl">Черг у Консулі</span>
+                </div>
+                <div class="dash-stat-pill">
+                  <span class="dash-stat-val" id="dashGuildIndexCount">—</span>
+                  <span class="dash-stat-lbl">Гільдій у базі</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Symmetrical 4-Card Quick Navigation Grid -->
+          <div class="dash-cards-grid">
+            <div class="dash-action-card" id="dashCardInspect">
+              <div class="dash-card-top">
+                <img src="https://cdn.warmane.com/wotlk/icons/large/inv_helmet_152.jpg" alt="" />
+                <div>
+                  <h3>Інспект та Аудит гравця</h3>
+                  <span class="dash-card-tag">GearScore • Чарки • Камінці • Капи</span>
+                </div>
+              </div>
+              <p>Введіть нік персонажа у пошуку зверху або натисніть ПКМ → <strong>Warmane Inspect</strong> просто в рейді у WoW 3.3.5a.</p>
+              <span class="dash-card-cta">Почати пошук гравця →</span>
+            </div>
+
+            <div class="dash-action-card" id="dashCardGuild">
+              <div class="dash-card-top">
+                <img src="https://cdn.warmane.com/wotlk/icons/large/inv_shirt_guildtabard_01.jpg" alt="" />
+                <div>
+                  <h3>Каталог та фільтр гільдій</h3>
+                  <span class="dash-card-tag">Триграмний пошук • Спеки • Професії</span>
+                </div>
+              </div>
+              <p>Переглядайте склад своєї гільдії або знайдіть будь-яку гільдію реалму з фільтрами класів, професій, талантів та досягнень.</p>
+              <span class="dash-card-cta" id="dashGuildCta">Відкрити каталог гільдій →</span>
+            </div>
+
+            <div class="dash-action-card" id="dashCardCouncil">
+              <div class="dash-card-top">
+                <img src="assets/molon-crest.png" alt="" />
+                <div>
+                  <h3>Консул Лут статика (25ppl)</h3>
+                  <span class="dash-card-tag">Луски РС • Аксесуари • Марки Т10 • Зброя Ліча</span>
+                </div>
+              </div>
+              <p>Черги кандидатів, автоперевірка поточних речей з Armory, журнал сухих КД та завдання офіцерів.</p>
+              <span class="dash-card-cta">Планувати Консул Лут →</span>
+            </div>
+
+            <div class="dash-action-card" id="dashCardQueue">
+              <div class="dash-card-top">
+                <img src="https://cdn.warmane.com/wotlk/icons/large/inv_misc_groupneedmore.jpg" alt="" />
+                <div>
+                  <h3>Рейд-черга та збір пугів</h3>
+                  <span class="dash-card-tag">Живий приват із WoW • Масовий скан</span>
+                </div>
+              </div>
+              <p>Перехоплюйте вхідні приватні повідомлення під час добору в рейд та порівнюйте одразу весь список ніків в одній таблиці.</p>
+              <span class="dash-card-cta">Перейти до рейд-черги →</span>
+            </div>
+          </div>
+
+          <div id="recentHistoryWrap" class="recent-wrap dash-recent-box hidden">
+            <div class="dash-recent-header">
+              <h4>Останні перевірені персонажі</h4>
+              <button id="dashOpenHistoryBtn" class="btn-link">Уся історія →</button>
+            </div>
+            <div id="recentHistoryList" class="recent-chips"></div>
+          </div>
+        </div>
+
+        <!-- Character Paperdoll & RL Audit View -->
+        <div id="charView" class="char-view hidden">
+          <div class="hero-card">
+            <div class="hero-identity">
+              <div class="class-icon-wrap">
+                <img id="heroClassIcon" src="" alt="" />
+                <span id="heroLevel" class="level-pill">80</span>
+                <span id="heroOnlineDot" class="online-dot" title="Статус"></span>
+              </div>
+              <div class="hero-meta">
+                <div class="hero-name-row">
+                  <h1 id="heroName">Character</h1>
+                  <span id="heroGuild" class="guild-tag" style="cursor:pointer" title="Відкрити цю гільдію у вкладці Гільдії"></span>
+                  <span id="heroRealm" class="realm-tag">Lordaeron</span>
+                </div>
+                <div id="heroSubtitle" class="hero-subtitle">Level 80 Race Class</div>
+                <div id="heroBadges" class="raid-badges-row"></div>
+              </div>
+            </div>
+
+            <div class="hero-metrics">
+              <div class="metric-box gs-box">
+                <div class="metric-label">GearScore</div>
+                <div id="heroGS" class="metric-value">0</div>
+                <div id="heroIlvl" class="metric-sub">Avg iLvl: 0</div>
+              </div>
+              <div class="metric-box audit-box" id="heroAuditBox">
+                <div class="metric-label">Аудит РЛа</div>
+                <div class="audit-grade-row">
+                  <span id="heroGrade" class="grade-pill">S</span>
+                  <span id="heroScore" class="score-pct">100%</span>
+                </div>
+                <div id="heroVerdict" class="metric-sub">Готовий</div>
+              </div>
+              <div class="hero-actions">
+                <button id="copyReportBtn" class="btn btn-secondary btn-sm" title="Скопіювати короткий звіт у буфер обміну для рейд-чату">📋 Звіт у чат</button>
+                <button id="addToQueueBtn" class="btn btn-secondary btn-sm" title="Додати у Конструктор рейду (групи 1–5 + інвайт у WoW)">➕ У рейд</button>
+                <button id="openArmoryBtn" class="btn btn-ghost btn-sm" title="Відкрити на armory.warmane.com">🌐 Armory</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="paperdoll-layout">
+            <div id="equipLeft" class="equip-col"></div>
+
+            <div class="center-panel">
+              <div id="auditCounters" class="audit-counters"></div>
+
+              <div class="panel-card">
+                <div class="panel-card-header">
+                  <span>Аудит рейд-лідера</span>
+                  <span id="auditHeaderBadge" class="mini-badge"></span>
+                </div>
+                <div id="auditList" class="audit-list"></div>
+              </div>
+
+              <div class="two-col-mini">
+                <div class="panel-card">
+                  <div class="panel-card-header"><span>Спеціалізації</span></div>
+                  <div id="specSummaryList" class="spec-summary-list"></div>
+                </div>
+                <div class="panel-card">
+                  <div class="panel-card-header"><span>Професії</span></div>
+                  <div id="profList" class="prof-list"></div>
+                </div>
+              </div>
+
+              <div class="panel-card">
+                <div class="panel-card-header">
+                  <span>Ключові характеристики</span>
+                  <button id="toggleFullStatsBtn" class="btn-link">Усі характеристики ▾</button>
+                </div>
+                <div id="statHighlights" class="stat-highlights"></div>
+                <div id="fullStatsGrid" class="full-stats-grid hidden"></div>
+              </div>
+            </div>
+
+            <div id="equipRight" class="equip-col"></div>
+          </div>
+
+          <div id="equipBottom" class="equip-bottom"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: TALENTS & GLYPHS -->
+      <section id="tab-talents" class="tab-panel">
+        <div id="talentsEmpty" class="empty-state compact">
+          <p>Спочатку оберіть персонажа для перегляду талантів та символів.</p>
+        </div>
+        <div id="talentsView" class="hidden">
+          <div class="talents-topbar">
+            <div id="specSwitcher" class="spec-switcher"></div>
+            <div id="talentPointsSummary" class="talent-points-summary"></div>
+          </div>
+          <div class="talents-workspace">
+            <div id="talentTreesContainer" class="talent-trees-grid"></div>
+            <aside class="glyphs-sidebar">
+              <div class="panel-card">
+                <div class="panel-card-header">
+                  <span>Великі символи (Major)</span>
+                  <span id="majorGlyphCount" class="mini-badge">0/3</span>
+                </div>
+                <div id="majorGlyphList" class="glyph-list"></div>
+              </div>
+              <div class="panel-card">
+                <div class="panel-card-header">
+                  <span>Малі символи (Minor)</span>
+                  <span id="minorGlyphCount" class="mini-badge">0/3</span>
+                </div>
+                <div id="minorGlyphList" class="glyph-list"></div>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: WOTLK RAID ACHIEVEMENTS -->
+      <section id="tab-raids" class="tab-panel">
+        <div id="raidsEmpty" class="empty-state compact">
+          <p>Спочатку оберіть персонажа для перегляду рейдових досягнень WotLK.</p>
+        </div>
+        <div id="raidsView" class="hidden">
+          <div id="raidCardsStrip" class="raid-cards-strip"></div>
+          <div class="raid-detail-card panel-card">
+            <div class="raid-detail-header">
+              <div class="raid-detail-title-wrap">
+                <img id="raidDetailIcon" src="" alt="" />
+                <div>
+                  <h2 id="raidDetailName">Icecrown Citadel</h2>
+                  <div id="raidDetailSub" class="raid-detail-sub"></div>
+                </div>
+              </div>
+              <div class="raid-filter-pills">
+                <button class="filter-pill active" data-raid-mode="milestones">Ключові (для РЛа)</button>
+                <button class="filter-pill" data-raid-mode="kills">⚔ Лічильник кілів</button>
+                <button class="filter-pill" data-raid-mode="earned">Усі отримані</button>
+                <button class="filter-pill" data-raid-mode="all">Усі досягнення рейду</button>
+              </div>
+            </div>
+            <div id="raidAchievementsBody" class="raid-achievements-body"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: RAID BUILDER (CONSTRUCTOR) + WOW ADDON INVITE BRIDGE -->
+      <section id="tab-queue" class="tab-panel">
+        <!-- Top Raid Builder Toolbar -->
+        <div class="panel-card rb-toolbar">
+          <div class="rb-toolbar-left">
+            <input id="rbTitleInput" class="rb-title-input" list="rbTitlePresets" type="text" value="ICC 25 HC" placeholder="Назва рейду (напр. ICC 25 HC)" />
+            <datalist id="rbTitlePresets">
+              <option value="ICC 25 HC"></option>
+              <option value="ICC 25 NM"></option>
+              <option value="RS 25 HC"></option>
+              <option value="RS 25 NM"></option>
+              <option value="ICC 10 HC"></option>
+              <option value="RS 10 HC"></option>
+              <option value="ToGC 25"></option>
+              <option value="Ulduar 25"></option>
+            </datalist>
+            <div class="rb-seg-group rb-size-switch" title="Розмір рейду (10 або 25 гравців)">
+              <button type="button" class="rb-seg-btn active" data-rb-size="25">25 чол.</button>
+              <button type="button" class="rb-seg-btn" data-rb-size="10">10 чол.</button>
+            </div>
+            <div class="rb-view-tabs" role="tablist" aria-label="Режим конструктора рейду">
+              <button type="button" class="rb-view-tab active" data-rb-view="groups">
+                <img src="https://cdn.warmane.com/wotlk/icons/medium/inv_misc_groupneedmore.jpg" alt="" />
+                <span>Групи</span>
+              </button>
+              <button type="button" class="rb-view-tab" data-rb-view="audit">
+                <img src="https://cdn.warmane.com/wotlk/icons/medium/inv_misc_note_02.jpg" alt="" />
+                <span>Аудит складу</span>
+              </button>
+              <button type="button" class="rb-view-tab" data-rb-view="tactics">
+                <img src="https://cdn.warmane.com/wotlk/icons/medium/achievement_boss_lanathel.jpg" alt="" />
+                <span>Тактики босів</span>
+              </button>
+            </div>
+          </div>
+          <div class="rb-toolbar-right">
+            <button id="rbAutoGroupsBtn" type="button" class="btn btn-secondary btn-sm" title="Автоматично розставити гравців по групах 1–5 за ролями (танки, мілі, кастери, хіли)">Авто-групи</button>
+            <button id="rbScanRosterBtn" type="button" class="btn btn-secondary btn-sm" title="Оновити GS, спек, таланти та аудит усіх гравців у складі рейду з Armory">⚡ Скан складу</button>
+            <span class="rb-toolbar-sep"></span>
+            <button id="rbCopyWowCodeBtn" type="button" class="btn btn-frost btn-sm" title="Скопіювати код складу для миттєвого імпорту в /wi → Збір БЕЗ /reload">Код у WoW</button>
+            <button id="rbExportAddonBtn" type="button" class="btn btn-gold btn-sm" title="Записати склад рейду прямо у SyncDB.lua адону WoW (для інвайту після /reload)">У WoW Addon</button>
+            <button id="clearQueueBtn" type="button" class="btn btn-ghost btn-sm" title="Очистити поточний склад рейду">Очистити</button>
+          </div>
+        </div>
+
+        <!-- Live Composition Summary, Quick Add & WotLK Raid Buffs Strip -->
+        <div class="panel-card rb-meta-card">
+          <div class="rb-summary-row">
+            <div class="rb-role-counters" id="rbRoleCounters">
+              <span class="rb-count-total">Склад: <strong>0 / 25</strong></span>
+              <span class="rb-avg-gs">Avg GS: <strong>—</strong></span>
+              <span class="rb-role-pill tank"><img class="rb-role-ico" src="https://cdn.warmane.com/wotlk/icons/medium/ability_warrior_defensivestance.jpg" alt="" />Танк <strong>0</strong></span>
+              <span class="rb-role-pill healer"><img class="rb-role-ico" src="https://cdn.warmane.com/wotlk/icons/medium/spell_holy_flashheal.jpg" alt="" />Хіл <strong>0</strong></span>
+              <span class="rb-role-pill melee"><img class="rb-role-ico" src="https://cdn.warmane.com/wotlk/icons/medium/ability_dualwield.jpg" alt="" />МДД <strong>0</strong></span>
+              <span class="rb-role-pill ranged"><img class="rb-role-ico" src="https://cdn.warmane.com/wotlk/icons/medium/ability_marksmanship.jpg" alt="" />РДД <strong>0</strong></span>
+            </div>
+            <div class="rb-quick-tools">
+              <div class="trigram-input-wrap rb-quick-add-wrap">
+                <input id="rbQuickAddInput" type="text" placeholder="+ Додати гравця (гільдія / база)..." autocomplete="off" />
+                <div id="rbQuickAddSuggest" class="trigram-dropdown hidden"></div>
+              </div>
+              <button id="rbToggleWhispersBtn" type="button" class="btn btn-secondary btn-sm">📩 Пуги <span id="rbWhispersCnt" class="lc-subtab-cnt hidden">0</span></button>
+              <button id="rbTogglePasteBtn" type="button" class="btn btn-secondary btn-sm">📝 Списком</button>
+            </div>
+          </div>
+
+          <div class="rb-buffs-strip" id="rbBuffsStrip"></div>
+
+          <div id="queueProgressBar" class="progress-bar-wrap hidden" style="margin-top:8px">
+            <div id="queueProgressFill" class="progress-fill"></div>
+            <span id="queueProgressText" class="progress-text"></span>
+          </div>
+        </div>
+
+        <!-- Collapsible PUG Whispers Inbox -->
+        <div id="rbWhispersDrawer" class="panel-card live-whispers-card hidden">
+          <div class="panel-card-header">
+            <span>📩 Живі вхідні приватні з WoW (Пуги)</span>
+            <button id="clearWhispersBtn" class="btn-link">Очистити</button>
+          </div>
+          <div id="liveWhispersList" class="live-whispers-list">
+            <div class="muted" style="margin:0">Коли хтось напише вам у приват у WoW — гравець автоматично з'явиться тут із кнопками «Інспект» та «+У рейд».</div>
+          </div>
+        </div>
+
+        <!-- Inline WoW Addon Roster Import Confirmation Banner -->
+        <div id="rbWowImportBanner" class="panel-card rb-wow-import-banner hidden">
+          <div class="rb-wow-import-info">
+            <span class="rb-wow-import-title" id="rbWowImportTitle">📥 Отримано склад із WoW</span>
+            <span class="rb-wow-import-sub" id="rbWowImportSub"></span>
+          </div>
+          <div class="rb-wow-import-actions">
+            <button id="rbWowImportReplaceBtn" class="btn btn-primary btn-sm">Замінити склад</button>
+            <button id="rbWowImportMergeBtn" class="btn btn-frost btn-sm">Оновити групи + додати нових</button>
+            <button id="rbWowImportCancelBtn" class="btn btn-ghost btn-sm">✕</button>
+          </div>
+        </div>
+
+        <!-- Collapsible Bulk Paste Scanner -->
+        <div id="rbPasteDrawer" class="queue-header panel-card hidden">
+          <div class="queue-input-wrap">
+            <div class="panel-card-header" style="margin-bottom:6px">
+              <span>📝 Імпорт складу з WoW (WIRAID) або список ніків</span>
+              <span class="muted" style="margin:0">Вставте код з аддона («В Оверлей») або ніки через пробіл / кому</span>
+            </div>
+            <div class="queue-form">
+              <textarea id="queueTextarea" rows="1" placeholder="Вставте код WIRAID;... з WoW-аддона (групи 1–5 підхопляться автоматично) або ніки через кому / пробіл..."></textarea>
+              <div class="queue-buttons">
+                <button id="scanQueueBtn" class="btn btn-primary btn-sm">⚡ Імпортувати / Сканувати</button>
+                <button id="cancelQueueBtn" class="btn btn-danger btn-sm hidden">⏹ Зупинити</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW 1: INTERACTIVE DRAG & DROP RAID GROUPS 1-5 + BENCH -->
+        <div id="rbGroupsWorkspace" class="rb-groups-workspace">
+          <div id="rbGroupsGrid" class="rb-groups-grid"></div>
+
+          <div id="rbBenchPanel" class="panel-card rb-bench-panel">
+            <div class="rb-bench-head">
+              <span>🪑 Заміна / Резерв <strong id="rbBenchCount">(0)</strong></span>
+              <span class="rb-bench-hint">Перетягніть сюди гравців запасу (вони не запрошуються кнопкою «Інвайт усіх», але мають окрему кнопку +Inv в аддоні). Клік по значку ролі змінює роль гравця.</span>
+            </div>
+            <div id="rbBenchList" class="rb-bench-list"></div>
+          </div>
+        </div>
+
+        <!-- VIEW 2: FULL AUDIT COMPARISON TABLE -->
+        <div id="rbAuditWorkspace" class="panel-card hidden">
+          <table class="data-table" id="queueTable">
+            <thead>
+              <tr>
+                <th>Гр.</th>
+                <th>Гравець</th>
+                <th>Роль / Спек</th>
+                <th>GearScore</th>
+                <th>iLvl</th>
+                <th>Аудит</th>
+                <th>Чарки</th>
+                <th>Гнізда</th>
+                <th>PvP</th>
+                <th>Прогрес WotLK</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="queueTableBody">
+              <tr><td colspan="11" class="table-empty">Склад порожній. Додайте гравців із вкладки «Гільдії», пошуку або списком.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- VIEW 3: BOSS TACTICS STUDIO (BQL & SINDRAGOSA) -->
+        <div id="rbTacticsWorkspace" class="rt-workspace hidden">
+          <div class="panel-card rt-topbar">
+            <div class="rt-boss-tabs">
+              <button type="button" class="rt-boss-btn active" data-rt-boss="bql">
+                <img src="https://cdn.warmane.com/wotlk/icons/medium/achievement_boss_lanathel.jpg" alt="" />
+                <span>Кривава Королева Лана'тель</span>
+              </button>
+              <button type="button" class="rt-boss-btn" data-rt-boss="sindra">
+                <img src="https://cdn.warmane.com/wotlk/icons/medium/achievement_boss_sindragosa.jpg" alt="" />
+                <span>Сіндрагоса</span>
+              </button>
+              <div id="rtSindraControlsWrap" class="rt-sindra-controls hidden">
+                <div class="rb-seg-group" title="Режим Сіндрагоси">
+                  <button type="button" class="rb-seg-btn active" data-rt-sdiff="25nm">25 NM</button>
+                  <button type="button" class="rb-seg-btn" data-rt-sdiff="10nm">10 NM</button>
+                  <button type="button" class="rb-seg-btn" data-rt-sdiff="10hc">10 HC</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="rt-export-actions">
+              <button id="rtAutoAllBtn" type="button" class="btn btn-secondary btn-sm" title="Автоматично розставити гравців, сейви (за КД і талантами) та укуси (Warmane BQL мета)">⚡ Авто-заповнити</button>
+              <span class="rb-toolbar-sep"></span>
+              <select id="rtBadgeStyleSelect" class="gfights-select rt-badge-select" title="Стиль бейджа укусу (B1–B5) на схемі та в PNG">
+                <option value="tag">Укуси: табличка</option>
+                <option value="corner">Укуси: кутова мітка</option>
+                <option value="tab">Укуси: язичок</option>
+                <option value="dot">Укуси: кружок</option>
+              </select>
+              <button id="rtCopyPngBtn" type="button" class="btn btn-gold btn-sm" title="Скопіювати готову схему PNG у буфер обміну для вставки в Discord (Ctrl+V)">PNG у Discord</button>
+              <button id="rtSavePngBtn" type="button" class="btn btn-secondary btn-sm" title="Зберегти схему тактики у PNG-файл на диск">Зберегти PNG</button>
+              <button id="rtCopyTextBtn" type="button" class="btn btn-frost btn-sm" title="Скопіювати текстовий список сейвів і укусів для Discord / рейдового чату">Текст</button>
+              <button id="rtResetBossBtn" type="button" class="btn btn-ghost btn-sm" title="Очистити розстановку й призначення для поточного боса">↺</button>
+            </div>
+          </div>
+
+          <div id="rtMainGrid" class="rt-main-grid">
+            <div id="rtLeftCol" class="rt-left-col">
+              <div class="panel-card rt-arena-card">
+                <div class="rt-card-head">
+                  <div class="rt-card-title-wrap">
+                    <span id="rtArenaTitle" class="rt-card-title">Розстановка в кімнаті — Лана'тель</span>
+                    <span id="rtArenaCountPill" class="mini-badge">0 / 25 на карті</span>
+                  </div>
+                  <div class="rt-card-mini-actions">
+                    <button id="rtRadiusToggleBtn" type="button" class="btn btn-secondary btn-sm" title="Показати радіус 6 ярдів навколо РДД/хілів для перевірки дистанції">⭕ 6 ярдів</button>
+                    <button id="rtAutoPlaceBtn" type="button" class="btn btn-secondary btn-sm" title="Автоматично розставити гравців по зонах ролей">⚡ Авто-карта</button>
+                    <button id="rtClearMapBtn" type="button" class="btn btn-ghost btn-sm" title="Прибрати всіх гравців із карти">Очистити</button>
+                  </div>
+                </div>
+
+                <div id="rtArenaStage" class="rt-arena-stage">
+                  <svg id="rtArenaSvg" class="rt-arena-svg" viewBox="0 0 1000 680" preserveAspectRatio="none"></svg>
+                  <div id="rtArenaSlotsLayer" class="rt-arena-slots-layer"></div>
+                  <svg id="rtArenaOverlaySvg" class="rt-arena-overlay-svg" viewBox="0 0 1000 680" preserveAspectRatio="none"></svg>
+                  <div id="rtArenaTokensLayer" class="rt-arena-tokens-layer"></div>
+                </div>
+
+                <div class="rt-unplaced-box">
+                  <div class="rt-unplaced-head">
+                    <span>Не на карті <strong id="rtUnplacedCount">(0)</strong></span>
+                    <span class="muted" style="font-size:11px">Клік — поставити у вільний слот • Перетягування картки на іншого гравця — поміняти місцями</span>
+                  </div>
+                  <div id="rtUnplacedList" class="rt-unplaced-list"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="rt-right-col">
+              <div class="panel-card rt-saves-card">
+                <div class="rt-card-head">
+                  <span id="rtSavesTitle" class="rt-card-title">Сейви по фазах</span>
+                  <div class="rt-card-mini-actions">
+                    <button id="rtAutoSavesBtn" type="button" class="btn btn-secondary btn-sm" title="Автоматично підставити паладинів, шаманів і прістів зі складу">⚡ Авто-сейви</button>
+                    <button id="rtClearSavesBtn" type="button" class="btn btn-ghost btn-sm" title="Очистити призначення сейвів">Очистити</button>
+                  </div>
+                </div>
+                <div id="rtSavesBody" class="rt-saves-body"></div>
+              </div>
+            </div>
+
+            <div id="rtBitesCard" class="panel-card rt-bites-card">
+              <div class="rt-card-head">
+                <div class="rt-card-title-wrap">
+                  <span class="rt-card-title">Планувальник укусів (Bite 1 → Bite 5)</span>
+                  <span id="rtBitesCountPill" class="mini-badge">0 / 16</span>
+                  <div id="rtBiteActiveBanner" class="rt-bite-active-banner"></div>
+                </div>
+                <div class="rt-card-mini-actions">
+                  <button id="rtAutoBitesBtn" type="button" class="btn btn-secondary btn-sm" title="Warmane BQL мета: бурст-кастери (Фаєр Маг / Афлі / Сова) → ШП (Vampiric Embrace) + топ ДД → найближчі пари по зонах">⚡ Авто-укуси</button>
+                  <button id="rtClearBitesBtn" type="button" class="btn btn-ghost btn-sm" title="Очистити всі укуси">Очистити</button>
+                </div>
+              </div>
+
+              <div class="rt-bites-workbench">
+                <div class="rt-bite-pool-pane">
+                  <div class="rt-bite-pool-head">
+                    <span class="rt-bite-pool-title">Кандидати рейду <small id="rtBitePoolSub" class="muted"></small></span>
+                    <div class="rb-seg-group rt-pool-filter-seg">
+                      <button type="button" class="rb-seg-btn active" data-bite-filter="dps">ДД</button>
+                      <button type="button" class="rb-seg-btn" data-bite-filter="all">Усі</button>
+                    </div>
+                  </div>
+                  <div id="rtBitePoolList" class="rt-bite-pool-list"></div>
+                </div>
+
+                <div id="rtBitesGrid" class="rt-bites-grid"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: UNIVERSAL GUILD BROWSER WITH LEFT FILTER SIDEBAR & BOSS FIGHTS -->
+      <section id="tab-guild" class="tab-panel">
+        <!-- Top Guild Selector Combobox & Actions Bar -->
+        <div class="guild-switcher-bar panel-card">
+          <div class="guild-switcher-left">
+            <div class="trigram-input-wrap guild-combo-box">
+              <input id="guildNameInput" type="text" placeholder="Оберіть гільдію зі списку або введіть назву..." autocomplete="off" />
+              <button id="guildDropdownToggleBtn" class="guild-combo-chevron" type="button" title="Показати список усіх актуальних гільдій реалму">▾</button>
+              <div id="guildSearchDropdown" class="trigram-dropdown guild-combo-menu hidden"></div>
+            </div>
+            <button id="reindexGuildsBtn" class="btn btn-ghost btn-sm" title="Оновити список актуальних гільдій реалму з Warmane PVE Ladder">↻</button>
+            <div class="guild-subview-switch">
+              <button id="guildSubTabRoster" class="guild-subview-btn active" type="button" data-guild-view="roster">👥 Склад</button>
+              <button id="guildSubTabFights" class="guild-subview-btn" type="button" data-guild-view="fights">⚔ Бої гільдії <span id="guildFightsCountBadge" class="lc-subtab-cnt hidden">0</span></button>
+            </div>
+          </div>
+          <div class="guild-switcher-right">
+            <button id="scanGuildOnlineBtn" class="btn btn-secondary" title="Просканувати профілі онлайн/топ гравців гільдії, щоб підтягнути спеки, формули талантів, GS та досягнення">⚡ Скан спеків / онлайн</button>
+            <button id="syncAddonBtn" class="btn btn-gold" title="Записати базу гільдії та перевірених гравців у SyncDB.lua адону WoW">💾 Синхр. в WoW Addon</button>
+          </div>
+        </div>
+
+        <div id="guildProgressBar" class="progress-bar-wrap hidden" style="margin-bottom:10px">
+          <div id="guildProgressFill" class="progress-fill"></div>
+          <span id="guildProgressText" class="progress-text"></span>
+        </div>
+
+        <!-- Symmetrical 2-Column Layout: Left Faceted Filter Sidebar + Right Roster List -->
+        <div id="guildRosterWorkspace" class="guild-workspace">
+          <aside class="guild-filter-sidebar panel-card">
+            <div class="gf-search-block">
+              <input id="guildSearchInput" type="text" placeholder="🔍 Нік, звання, спек, професія..." autocomplete="off" />
+              <select id="guildSortSelect" title="Сортування списку гравців">
+                <option value="default">Сорт: Онлайн → GS → Досягнення</option>
+                <option value="rank">За званням (ієрархія)</option>
+                <option value="gs">За GearScore (спадання)</option>
+                <option value="ach">За очками досягнень (спадання)</option>
+                <option value="name">За ніком (A → Z)</option>
+                <option value="level">За рівнем (спадання)</option>
+              </select>
+            </div>
+
+            <div class="gf-section">
+              <div class="gf-section-title">КЛАСИ</div>
+              <div id="gfClassesList" class="gf-options-list"></div>
+            </div>
+
+            <div id="gfRanksSection" class="gf-section">
+              <div class="gf-section-title">ЗВАННЯ</div>
+              <div id="gfRanksList" class="gf-options-list"></div>
+            </div>
+
+            <div class="gf-section">
+              <div class="gf-section-title">РОЛІ ТА СПЕКИ</div>
+              <div id="gfRolesGrid" class="gf-mini-grid"></div>
+              <div id="gfSpecDropdown" class="gf-spec-dropdown">
+                <button type="button" id="gfSpecTrigger" class="gf-spec-trigger" aria-haspopup="listbox" aria-expanded="false">
+                  <span class="gf-spec-trigger-left">
+                    <img id="gfSpecTriggerIcon" class="gf-spec-ico" src="https://cdn.warmane.com/wotlk/icons/medium/inv_misc_book_09.jpg" alt="" />
+                    <span id="gfSpecTriggerLabel">Усі спеціалізації</span>
+                  </span>
+                  <span class="gf-spec-caret">▾</span>
+                </button>
+                <div id="gfSpecMenu" class="gf-spec-menu hidden" role="listbox"></div>
+              </div>
+            </div>
+
+            <div class="gf-section">
+              <div class="gf-section-title">ПРОФЕСІЇ</div>
+              <div id="gfProfsList" class="gf-options-list"></div>
+            </div>
+
+            <div class="gf-section">
+              <div class="gf-section-title">АКТИВНІСТЬ ТА ДОСЯГНЕННЯ</div>
+              <div id="gfActivityList" class="gf-mini-grid"></div>
+            </div>
+
+            <div class="gf-section gf-toggles-section">
+              <div class="gf-section-title">ПОКАЗАТИ</div>
+              <label class="gf-switch-row">
+                <span>Лише онлайн у грі</span>
+                <input id="guildOnlineOnly" type="checkbox" />
+              </label>
+              <label class="gf-switch-row">
+                <span>Лише 80 рівень</span>
+                <input id="guildLvl80Only" type="checkbox" checked />
+              </label>
+              <label class="gf-switch-row">
+                <span>Лише зі сканом (GS/Спек)</span>
+                <input id="guildScannedOnly" type="checkbox" />
+              </label>
+              <label class="gf-switch-row" title="Тихо оновлювати онлайн і склад гільдії з Warmane API кожні 2.5 хв (лише коли відкрита вкладка «Гільдії»)">
+                <span>Автооновлення (2.5 хв)</span>
+                <input id="guildAutoRefreshToggle" type="checkbox" />
+              </label>
+            </div>
+          </aside>
+
+          <div class="guild-main-area">
+            <div id="guildSummaryStrip" class="guild-summary-strip hidden"></div>
+
+            <!-- Active Filter Pills Row (ATM11 e-commerce style) -->
+            <div id="guildActiveFiltersBar" class="active-filters-bar hidden"></div>
+
+            <div class="panel-card guild-table-card">
+              <table class="data-table guild-roster-table">
+                <thead>
+                  <tr>
+                    <th>Гравець</th>
+                    <th>Рів.</th>
+                    <th>Спек</th>
+                    <th>Професії</th>
+                    <th>Досягнення</th>
+                    <th>GS</th>
+                    <th>Аудит</th>
+                    <th style="text-align:right">Дія</th>
+                  </tr>
+                </thead>
+                <tbody id="guildTableBody">
+                  <tr><td colspan="8" class="table-empty">Оберіть гільдію зі списку вище, щоб переглянути її склад та активність.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Guild Boss Fights Workspace (Warmane PvE Ladder Kills & Raid Roster Details) -->
+        <div id="guildFightsWorkspace" class="gfights-workspace hidden">
+          <div class="panel-card gfights-toolbar">
+            <div id="gfightsSummaryStrip" class="gfights-summary-strip">
+              <span class="muted">Оберіть гільдію, щоб завантажити історію вбивств босів із Warmane PvE Ladder.</span>
+            </div>
+            <div class="gfights-controls-row">
+              <select id="gfightsInstanceSelect" class="gfights-select">
+                <option value="ALL">Усі рейди</option>
+              </select>
+              <div class="gfights-mode-pills">
+                <button type="button" class="gfights-mode-btn active" data-gf-mode="ALL">Усі</button>
+                <button type="button" class="gfights-mode-btn" data-gf-mode="25 HC">25 HC</button>
+                <button type="button" class="gfights-mode-btn" data-gf-mode="25 NM">25 NM</button>
+                <button type="button" class="gfights-mode-btn" data-gf-mode="10 HC">10 HC</button>
+                <button type="button" class="gfights-mode-btn" data-gf-mode="10 NM">10 NM</button>
+              </div>
+              <input id="gfightsSearchInput" type="text" placeholder="🔍 Пошук боса..." autocomplete="off" />
+              <select id="gfightsSortSelect" class="gfights-select">
+                <option value="date">Сорт: Новіші</option>
+                <option value="rank">Сорт: Найкращий ранг</option>
+                <option value="duration">Сорт: Найшвидші</option>
+              </select>
+              <button id="gfightsRefreshBtn" type="button" class="btn btn-ghost btn-sm" title="Оновити список боїв із Warmane Armory">↻ Оновити</button>
+            </div>
+          </div>
+
+          <div class="gfights-split">
+            <div class="panel-card gfights-list-card">
+              <div class="gfights-table-scroll">
+                <table class="data-table gfights-table">
+                  <thead>
+                    <tr>
+                      <th>Ранг</th>
+                      <th>Бос / Рейд</th>
+                      <th>Режим</th>
+                      <th>Час</th>
+                      <th>Склад</th>
+                      <th>Бали</th>
+                      <th>Дата</th>
+                    </tr>
+                  </thead>
+                  <tbody id="gfightsTableBody">
+                    <tr><td colspan="7" class="table-empty">Натисніть «⚔ Бої гільдії», щоб завантажити логи вбивств.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div id="gfightsDetailPane" class="panel-card gfights-detail-card">
+              <div class="table-empty" style="padding:36px 16px">Оберіть бій у таблиці ліворуч, щоб переглянути склад рейду, спеціалізації, GS учасників та досягнення.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: LOOT COUNCIL 3-COLUMN RL COMMAND CENTER -->
+      <section id="tab-council" class="tab-panel">
+        <div class="lc-layout">
+          <!-- Left Column: Bosses & BiS Items Catalog -->
+          <aside class="lc-items-col panel-card">
+            <div class="lc-col-header">
+              <span>🏆 Консул Лут</span>
+              <button id="lcAddCustomItemBtn" class="btn btn-secondary btn-sm" title="Додати власний предмет у каталог">+ Предмет</button>
+            </div>
+            <!-- Difficulty Filter (All / 25 HC / 25 NM) -->
+            <div class="lc-diff-switch lc-diff-switch-3">
+              <button class="lc-diff-btn active" data-lc-diff="all">Усі</button>
+              <button class="lc-diff-btn" data-lc-diff="hc">25 HC</button>
+              <button class="lc-diff-btn" data-lc-diff="nm">25 NM</button>
+            </div>
+            <div id="lcRaidTabs" class="lc-raid-tabs">
+              <button class="lc-raid-pill active" data-lc-raid="ALL">Усі рейди</button>
+              <button class="lc-raid-pill" data-lc-raid="RS25">RS 25</button>
+              <button class="lc-raid-pill" data-lc-raid="ICC25">ICC Трінкети</button>
+              <button class="lc-raid-pill" data-lc-raid="MARKS">Марки T10</button>
+              <button class="lc-raid-pill" data-lc-raid="WEAPONS">Зброя Ліча</button>
+              <button class="lc-raid-pill" data-lc-raid="TOGC25">ToC 25</button>
+            </div>
+            <!-- Inline custom item creator (fixed grid, zero overflow) -->
+            <div id="lcCustomItemForm" class="lc-custom-form hidden">
+              <input id="lcCustomName" type="text" placeholder="Назва предмета (напр. Val'anyr)..." />
+              <div class="lc-custom-grid">
+                <input id="lcCustomBoss" type="text" placeholder="Бос / Рейд..." />
+                <input id="lcCustomItemId" type="text" placeholder="Item ID" />
+              </div>
+              <div style="display:flex;gap:5px;justify-content:flex-end">
+                <button id="lcCustomCancelBtn" class="btn btn-ghost btn-sm" type="button">Скасувати</button>
+                <button id="lcCustomSaveBtn" class="btn btn-primary btn-sm" type="button">Додати</button>
+              </div>
+            </div>
+            <div id="lcItemsList" class="lc-items-list"></div>
+          </aside>
+
+          <!-- Center Column: Fixed Top Bar + Add Bar + Scrollable Grouped Queues -->
+          <div class="lc-queue-col">
+            <div id="lcItemHero" class="panel-card lc-item-hero"></div>
+
+            <!-- Compact Add Candidate Bar (with Item + Difficulty picker in Unified view) -->
+            <div class="panel-card lc-add-bar">
+              <div id="lcAddTargetRow" class="lc-add-target-row">
+                <select id="lcAddTargetItemSelect" class="lc-target-item-select" title="Предмет призначення"></select>
+                <div class="lc-mini-diff-group">
+                  <button type="button" class="lc-mini-diff-btn active" data-add-diff="hc">25 HC</button>
+                  <button type="button" class="lc-mini-diff-btn" data-add-diff="nm">25 NM</button>
+                </div>
+              </div>
+              <div class="lc-add-row">
+                <div class="trigram-input-wrap" style="flex:1;min-width:110px">
+                  <input id="lcPlayerInput" type="text" placeholder="Нік гравця або вибір із гільдії..." autocomplete="off" />
+                  <div id="lcPlayerSuggest" class="trigram-dropdown hidden"></div>
+                </div>
+                <button id="lcPickGuildRosterBtn" class="btn btn-secondary btn-sm" type="button" title="Обрати гравця зі списку гільдії">👥 Гільдія</button>
+                <select id="lcCandidateStatus" class="lc-status-dropdown">
+                  <option value="waiting">🎯 Основа (MS)</option>
+                  <option value="thinking">🤔 На розгляді</option>
+                  <option value="offspec">🔄 Офспек / Твін</option>
+                  <option value="sub">🪑 Заміна</option>
+                </select>
+                <button id="lcToggleAddNoteBtn" class="btn btn-ghost btn-sm" type="button" title="Додати нотатку під час створення">✎</button>
+                <button id="lcAddCandidateBtn" class="btn btn-primary btn-sm">+ У чергу</button>
+              </div>
+              <textarea id="lcCandidateNote" class="lc-add-note-box hidden" rows="2" placeholder="Нотатка..."></textarea>
+            </div>
+
+            <!-- Active Queue & Received Segmented Card (Internal Scroll Only!) -->
+            <div class="panel-card lc-queue-card">
+              <div class="lc-queue-card-head">
+                <div class="lc-queue-subtabs">
+                  <button id="lcSubTabQueue" class="lc-subtab-btn active" type="button" data-lc-qtab="queue">Черга <span id="lcSubTabQueueCnt" class="lc-subtab-cnt">0</span></button>
+                  <button id="lcSubTabReceived" class="lc-subtab-btn" type="button" data-lc-qtab="received">Отримали <span id="lcSubTabReceivedCnt" class="lc-subtab-cnt">0</span></button>
+                </div>
+                <span id="lcQueueCountBadge" class="mini-badge"></span>
+              </div>
+
+              <div class="lc-queue-scroll">
+                <div id="lcQueueList" class="lc-queue-list"></div>
+                <div id="lcReceivedList" class="lc-received-rows hidden"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Fixed-Height Tabbed Officer Drawer (Calendar | To-Do | Rules) -->
+          <aside class="lc-side-col">
+            <div class="panel-card lc-side-shell">
+              <div class="lc-side-tabs">
+                <button class="lc-side-tab active" type="button" data-lc-side="calendar">📅 Календар</button>
+                <button class="lc-side-tab" type="button" data-lc-side="todo">📝 To-Do <span id="lcTodoCountLbl" class="lc-subtab-cnt">0</span></button>
+                <button class="lc-side-tab" type="button" data-lc-side="rules">📌 Правила</button>
+              </div>
+
+              <!-- Side Panel 1: Calendar & Raid Log -->
+              <div id="lcSidePanel-calendar" class="lc-side-pane active">
+                <div class="lc-side-pane-top">
+                  <div class="lc-cal-nav">
+                    <button id="lcCalPrevBtn" class="btn btn-ghost btn-sm" type="button" title="Попередній місяць">‹</button>
+                    <span id="lcCalMonthLabel" class="lc-cal-month">Листопад 2026</span>
+                    <div style="display:flex;gap:3px;align-items:center">
+                      <button id="lcCalTodayBtn" class="btn btn-ghost btn-sm" type="button" title="Сьогодні">Сьогодні</button>
+                      <button id="lcCalNextBtn" class="btn btn-ghost btn-sm" type="button" title="Наступний місяць">›</button>
+                    </div>
+                  </div>
+                  <div class="lc-cal-weekdays">
+                    <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Нд</span>
+                  </div>
+                  <div id="lcCalGrid" class="lc-cal-grid"></div>
+
+                  <div id="lcPlanEventForm" class="lc-todo-form hidden" style="margin-top:8px">
+                    <div style="display:grid;grid-template-columns:1fr 80px;gap:5px">
+                      <select id="lcPlanRaidSelect">
+                        <option value="ICC 25 Heroic">ICC 25 Heroic</option>
+                        <option value="ICC 25 Normal">ICC 25 Normal</option>
+                        <option value="RS 25 Heroic">RS 25 Heroic</option>
+                        <option value="RS 25 Normal">RS 25 Normal</option>
+                        <option value="ToGC 25">ToGC 25</option>
+                        <option value="ToC 25">ToC 25</option>
+                        <option value="ICC 10 Heroic">ICC 10 Heroic</option>
+                      </select>
+                      <input id="lcPlanTimeInput" type="time" value="20:00" class="lc-date-input" />
+                    </div>
+                    <input id="lcPlanNoteInput" type="text" placeholder="Коментар..." />
+                    <div style="display:flex;gap:5px;justify-content:flex-end">
+                      <button id="lcCancelPlanEventBtn" class="btn btn-ghost btn-sm" type="button">Скасувати</button>
+                      <button id="lcSavePlanEventBtn" class="btn btn-primary btn-sm" type="button">Запланувати</button>
+                    </div>
+                  </div>
+
+                  <div class="lc-cal-filter-bar">
+                    <span id="lcCalSelectedDateLbl" class="lc-cal-sel-lbl">27.11.2026</span>
+                    <div style="display:flex;align-items:center;gap:4px">
+                      <button id="lcCalModeDay" class="lc-cal-mode-btn active" type="button">День</button>
+                      <button id="lcCalModeAll" class="lc-cal-mode-btn" type="button">Усі</button>
+                      <button id="lcOpenPlanEventBtn" class="btn btn-secondary btn-sm" type="button" title="Запланувати рейд на обрану дату">+ Рейд</button>
+                    </div>
+                  </div>
+                </div>
+                <div id="lcKillLogList" class="lc-kill-log-list lc-pane-scroll"></div>
+              </div>
+
+              <!-- Side Panel 2: Officer To-Do -->
+              <div id="lcSidePanel-todo" class="lc-side-pane">
+                <div class="lc-side-pane-bar">
+                  <span class="lc-side-pane-title">Завдання офіцерів</span>
+                  <button id="lcOpenTodoFormBtn" class="btn btn-secondary btn-sm" type="button">+ Завдання</button>
+                </div>
+                <div id="lcTodoForm" class="lc-todo-form hidden">
+                  <input id="lcTodoInput" type="text" placeholder="Нове завдання..." />
+                  <div style="display:flex;gap:5px;justify-content:flex-end">
+                    <button id="lcCancelTodoBtn" class="btn btn-ghost btn-sm" type="button">Скасувати</button>
+                    <button id="lcAddTodoBtn" class="btn btn-primary btn-sm" type="button">Створити</button>
+                  </div>
+                </div>
+                <div id="lcTodoList" class="lc-todo-list lc-pane-scroll"></div>
+              </div>
+
+              <!-- Side Panel 3: Loot Rules + JSON Export/Import -->
+              <div id="lcSidePanel-rules" class="lc-side-pane">
+                <div class="lc-side-pane-bar">
+                  <span class="lc-side-pane-title">Правила луту (25ppl)</span>
+                  <div style="display:flex;gap:8px">
+                    <button id="lcExportBtn" class="btn-link" title="Скопіювати весь план Консул Луту в буфер обміну (JSON)">Експорт</button>
+                    <button id="lcImportBtn" class="btn-link" title="Імпортувати план Консул Луту з буфера обміну (JSON)">Імпорт</button>
+                  </div>
+                </div>
+                <textarea id="lcRulesTextarea" class="lc-rules-box lc-rules-full"></textarea>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- TAB 7: HISTORY -->
+      <section id="tab-history" class="tab-panel">
+        <div class="guild-switcher-bar panel-card">
+          <div class="guild-switcher-left">
+            <h3 style="color:var(--gold);margin-right:8px">Історія інспектів</h3>
+            <input id="historySearchInput" type="text" placeholder="Пошук за ніком, класом, гільдією, спеком..." style="min-width:260px" />
+          </div>
+          <div class="guild-switcher-right">
+            <button id="clearHistoryBtn" class="btn btn-danger btn-sm">🗑 Очистити всю історію</button>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Гравець</th>
+                <th>Гільдія / Реалм</th>
+                <th>Спек</th>
+                <th>GearScore</th>
+                <th>Аудит</th>
+                <th>Коли перевірено</th>
+                <th style="text-align:right">Дії</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody">
+              <tr><td colspan="7" class="table-empty">Історія порожня.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 8: SETTINGS, GRADE LEGEND & ADDON GUIDE -->
+      <section id="tab-settings" class="tab-panel">
+        <div class="settings-grid">
+          <div class="panel-card settings-card">
+            <h3>Налаштування компаньйона та WoW 3.3.5a</h3>
+            <div class="form-group">
+              <label>Реалм за замовчуванням</label>
+              <select id="cfgRealm">
+                <option value="Lordaeron">Lordaeron</option>
+                <option value="Icecrown">Icecrown</option>
+                <option value="Onyxia">Onyxia</option>
+                <option value="Blackrock">Blackrock</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Гільдія за замовчуванням</label>
+              <input id="cfgGuild" type="text" />
+            </div>
+            <div class="form-group">
+              <label>Шлях до теки World of Warcraft 3.3.5a</label>
+              <div style="display:flex;gap:6px">
+                <input id="cfgWowPath" type="text" placeholder="Напр. D:\Games\World of Warcraft 3.3.5a" style="flex:1" />
+                <button id="browseWowPathBtn" class="btn btn-secondary" type="button">📂 Обрати...</button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Глобальна гаряча клавіша показати/сховати</label>
+              <input id="cfgHotkey" type="text" placeholder="Alt+I" />
+            </div>
+            <div class="form-group">
+              <label>Дія при натисканні на хрестик (✕)</label>
+              <select id="cfgCloseAction">
+                <option value="ask">Питати щоразу (вікно вибору дії)</option>
+                <option value="tray">Згортати у системний трей (фоновий режим для WoW)</option>
+                <option value="quit">Закривати застосунок повністю</option>
+              </select>
+            </div>
+            <div class="form-checks">
+              <label class="check-label"><input id="cfgWatchClipboard" type="checkbox" /> Автоматично відкривати інспект під час копіювання з WoW адону (<code>WI:Нік</code>) або Armory URL</label>
+              <label class="check-label"><input id="cfgWatchAnyName" type="checkbox" /> Реагувати на будь-який скопійований однослівний нік у буфері обміну <span class="muted">(обережно: не вмикайте під час копіювання паролів)</span></label>
+              <label class="check-label"><input id="cfgAlwaysOnTop" type="checkbox" /> Завжди поверх вікон (режим оверлею поверх WoW у Windowed/Borderless)</label>
+              <label class="check-label"><input id="cfgStartWithWindows" type="checkbox" /> Запускати разом із Windows (згорнутим у трей)</label>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
+              <button id="saveSettingsBtn" class="btn btn-primary">Зберегти налаштування</button>
+              <button id="installAddonBtn" class="btn btn-gold" title="Копіює вбудований аддон WarmaneInspector (EN/UA) у теку Interface\AddOns обраного клієнта WoW">📦 Встановити / Оновити аддон у WoW</button>
+            </div>
+            <div id="portableDataPathInfo" class="muted" style="font-size:11px;margin-top:8px"></div>
+          </div>
+
+          <div class="panel-card settings-card">
+            <h3>Як користуватися гібридним режимом у WoW 3.3.5a</h3>
+            <ol class="guide-list">
+              <li>Увімкніть адон <strong>WarmaneInspector</strong> у списку модифікацій WoW (іконка Короля-Ліча біля мінімапи). Підтримуються <strong>українська та англійська мови</strong> (кнопка <code>EN/UA</code> у вікні <code>/wi</code>).</li>
+              <li><strong>Інспект в 1 клік:</strong> правий клік на ніку в чаті/рейді/гільдії → <strong>Warmane Inspect</strong>, або <strong>ПКМ на іконці мінімапи</strong> по вибраній цілі, або кнопка <strong>Armory</strong> у вікні <code>/wi</code>. Оверлей <strong>сам спливає поверх WoW</strong>!</li>
+              <li><strong>Аудит просто всередині WoW:</strong> під час звичайного огляду гравця біля вікна персонажа з'являється <strong>жива панель аудиту</strong> (реальний GS без фантомного трансмогу, пропущені чарки, порожні гнізда, PvP-речі, рейд-значки з Armory + кнопка <em>«Звіт у чат»</em>).</li>
+              <li><strong>Живі пуги з привату:</strong> вкладка <strong>Пуги (Приват)</strong> в адоні <code>/wi</code> та у вкладці <strong>Рейд-черга</strong> компаньйона автоматично перехоплює вхідні приватні повідомлення для швидкого інспекту й запрошення.</li>
+              <li><strong>Швидко сховати/показати оверлей:</strong> натисніть <code>Alt+I</code> або <code>Esc</code> у будь-який момент (грайте в режимі <em>Windowed + Maximized</em>).</li>
+            </ol>
+          </div>
+        </div>
+
+        <!-- Armory DB & SyncDB Management Card -->
+        <div class="panel-card db-mgmt-card" style="margin-top:14px">
+          <div class="panel-card-header">
+            <span>🗄 Керування базою Armory (Кеш &amp; SyncDB.lua для WoW)</span>
+            <div style="display:flex;gap:6px;align-items:center">
+              <button id="refreshDbStatsBtn" class="btn btn-secondary btn-sm" type="button" title="Перерахувати кількість записів і розмір кешу">↻ Оновити</button>
+              <button id="resyncDbNowBtn" class="btn btn-gold btn-sm" type="button" title="Перезаписати SyncDB.lua у клієнтах WoW з урахуванням правил нижче">💾 Оновити SyncDB.lua</button>
+            </div>
+          </div>
+
+          <div id="armoryDbStatsStrip" class="db-stats-row">
+            <div class="db-stat-chip"><span class="db-stat-lbl">Гравців у кеші</span><strong id="dbStatTotal">—</strong></div>
+            <div class="db-stat-chip"><span class="db-stat-lbl">Гільдія</span><strong id="dbStatGuild" style="color:var(--good)">—</strong></div>
+            <div class="db-stat-chip"><span class="db-stat-lbl">Пуги (старі &gt;14д)</span><strong id="dbStatPugs" style="color:var(--gold)">—</strong></div>
+            <div class="db-stat-chip"><span class="db-stat-lbl">Предмети / Скіли</span><strong id="dbStatAssets" style="color:var(--frost)">—</strong></div>
+            <div class="db-stat-chip"><span class="db-stat-lbl">Розмір cache.json</span><strong id="dbStatSize">—</strong></div>
+          </div>
+
+          <div class="db-controls-grid">
+            <label class="check-label db-check-box">
+              <input id="cfgSyncGuildOnly" type="checkbox" />
+              <span>Передавати у WoW <code>SyncDB.lua</code> лише гільдію та план рейду <span class="muted">(без сторонніх пугів)</span></span>
+            </label>
+            <div class="db-select-inline">
+              <label for="cfgSyncMaxAgeDays">Термін зберігання пугів у <code>SyncDB.lua</code>:</label>
+              <select id="cfgSyncMaxAgeDays">
+                <option value="7">7 днів</option>
+                <option value="14">14 днів</option>
+                <option value="30">30 днів (рекомендовано)</option>
+                <option value="90">90 днів</option>
+                <option value="0">Без обмежень</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="db-actions-row">
+            <button id="cleanDbOldPugsBtn" class="btn btn-secondary btn-sm" type="button" title="Видаляє пугів, перевірених понад 14 днів тому; гільдія та план рейду залишаються">🧹 Прибрати старих пугів (&gt;14д)</button>
+            <button id="cleanDbPugsOnlyBtn" class="btn btn-secondary btn-sm" type="button" title="Видаляє всіх гравців поза вашою гільдією (крім учасників поточного плану рейду)">🛡 Залишити лише гільдію</button>
+            <button id="cleanDbStale30Btn" class="btn btn-secondary btn-sm" type="button" title="Видаляє всіх гравців, не оновлюваних понад 30 днів (крім плану рейду)">⏳ Неактивних (&gt;30д)</button>
+            <button id="cleanDbAllPlayersBtn" class="btn btn-danger-outline btn-sm" type="button" title="Очищає кеш усіх гравців для поточного реалму; кеш предметів і скілів зберігається">🗑 Очистити кеш гравців</button>
+          </div>
+          <div class="db-note-hint">
+            Кеш предметів, скілів і поточний <strong>Конструктор рейду</strong> при очищенні зберігаються. Після чистки <code>SyncDB.lua</code> оновлюється автоматично (у грі виконайте <code>/reload</code> або скористайтеся фільтрами й кнопкою <code>Прибр. пугів</code> просто у вкладці <strong>База Armory</strong>).
+          </div>
+        </div>
+
+        <!-- Clean Symmetrical Audit Grade Legend (S / A / B / C / D) -->
+        <div class="panel-card grade-guide-card" style="margin-top:14px">
+          <div class="panel-card-header">
+            <span>📊 Система оцінювання аудиту РЛа (S / A / B / C / D) та критерії готовності</span>
+            <span class="mini-badge">База: 100 балів</span>
+          </div>
+
+          <div class="grade-tiers-grid">
+            <div class="grade-tier-box tier-s">
+              <div class="gt-head"><span class="gt-letter">S</span><span class="gt-range">95 – 100%</span></div>
+              <div class="gt-title">Еталонна готовність</div>
+              <p>Усі чарки, епічні/ювелірні/особливі камінці, пряжка на поясі, 3/3 великі символи, 0 PvP-спорядження та прокачані професії.</p>
+            </div>
+            <div class="grade-tier-box tier-a">
+              <div class="gt-head"><span class="gt-letter">A</span><span class="gt-range">85 – 94%</span></div>
+              <div class="gt-title">Готовий до рейду</div>
+              <p>Повний PvE-комплект чарок і камінців, можливий дрібний нюанс (збиральна професія, 1 синій камінець або пояс без пряжки).</p>
+            </div>
+            <div class="grade-tier-box tier-b">
+              <div class="gt-head"><span class="gt-letter">B</span><span class="gt-range">75 – 84%</span></div>
+              <div class="gt-title">Дрібні зауваження</div>
+              <p>Пропущена 1 чарка чи 1 гніздо без камінця, або вдягнена 1 PvP-річ. Можна брати після швидкої правки перед боєм.</p>
+            </div>
+            <div class="grade-tier-box tier-c">
+              <div class="gt-head"><span class="gt-letter">C</span><span class="gt-range">40 – 74%</span></div>
+              <div class="gt-title">Потребує правок</div>
+              <p>Кілька пропущених чарок чи порожніх гнізд, 2–3 PvP-предмети у PvE, зелені камінці або відсутній великий символ.</p>
+            </div>
+            <div class="grade-tier-box tier-d">
+              <div class="gt-head"><span class="gt-letter">D</span><span class="gt-range">0 – 39%</span></div>
+              <div class="gt-title">Не готовий (Критично)</div>
+              <p>Порожній слот спорядження, 3+ речі без чарок чи камінців або 4+ PvP-речей (висока стійкість у PvE-рейді).</p>
+            </div>
+          </div>
+
+          <div class="grade-rules-columns">
+            <div class="grade-rule-block">
+              <h4>Штрафні бали від 100%</h4>
+              <div class="penalty-pills-grid">
+                <div class="pen-row"><span>Порожній слот спорядження</span><strong class="bad">−18%</strong></div>
+                <div class="pen-row"><span>Порожнє гніздо без камінця</span><strong class="bad">−10%</strong></div>
+                <div class="pen-row"><span>Відсутній великий символ (Major)</span><strong class="bad">−10%</strong></div>
+                <div class="pen-row"><span>Пропущена чарка на слоті</span><strong class="bad">−9%</strong></div>
+                <div class="pen-row"><span>PvP-річ у PvE (кожний предмет)</span><strong class="warn">−7%</strong></div>
+                <div class="pen-row"><span>Немає пряжки Eternal Belt Buckle (пояс 200+)</span><strong class="warn">−6%</strong></div>
+                <div class="pen-row"><span>Слабкий / зелений камінець</span><strong class="bad">−6%</strong></div>
+                <div class="pen-row"><span>Пропущене гніздо Ковальства (400+)</span><strong class="warn">−4%</strong></div>
+                <div class="pen-row"><span>Недокачана реміснича професія (&lt;400)</span><strong class="warn">−5%</strong></div>
+                <div class="pen-row"><span>Синій (рідкісний) неепічний камінець</span><strong class="info">−1.5%</strong></div>
+              </div>
+            </div>
+
+            <div class="grade-rule-block">
+              <h4>Розумні винятки WotLK 3.3.5a (не штрафуються)</h4>
+              <ul class="smart-exceptions-list">
+                <li><strong>Особливе (Meta) гніздо та сльоза:</strong> усі <em>Skyflare / Earthsiege</em> особливі камінці та <em>Nightmare Tear (+10 All Stats)</em> зараховуються як BiS епічні.</li>
+                <li><strong>Професійні бонуси:</strong> ювелірні <em>Dragon's Eye (+34 / +39 SP / +51 Sta / +68 AP)</em> мають статус <code>[JC]</code>; чарки на персні перевіряються лише за наявності <em>Enchanting 400+</em>, додаткові гнізда в наручах і рукавицях — лише за <em>Blacksmithing 400+</em>.</li>
+                <li><strong>Зброя та реліквії:</strong> книги в лівій руці (Held In Off-hand), тотеми, ідоли, манускрипти, метальна зброя та жезли не вимагають чарок; приціл на луці/рушниці вимагається лише у мисливців.</li>
+                <li><strong>Дворучна зброя:</strong> порожня ліва рука із дворучною зброєю не вважається помилкою (крім Fury-воїнів із Titan's Grip).</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Close Action Dialog (Battle.net / CurseForge style) -->
+  <div id="closeAppModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="close-modal-card">
+      <div class="close-modal-header">
+        <div class="close-modal-title-wrap">
+          <img src="assets/molon-crest.png" alt="" class="close-modal-logo" />
+          <div>
+            <h4>Закриття Warmane Inspector</h4>
+            <p>Оберіть, що робити під час закриття вікна застосунку</p>
+          </div>
+        </div>
+        <button id="closeModalDismissX" class="win-btn" type="button" title="Скасувати">✕</button>
+      </div>
+
+      <div class="close-options-list">
+        <div class="close-opt-card selected" data-close-choice="tray">
+          <span class="close-radio-dot"></span>
+          <div class="close-opt-body">
+            <div class="close-opt-title">Згорнути в системний трей</div>
+            <div class="close-opt-desc">Залишити у фоні: миттєвий інспект із WoW та клавіша <code>Alt+I</code> працюватимуть далі.</div>
+          </div>
+        </div>
+
+        <div class="close-opt-card" data-close-choice="quit">
+          <span class="close-radio-dot"></span>
+          <div class="close-opt-body">
+            <div class="close-opt-title">Вийти із застосунку повністю</div>
+            <div class="close-opt-desc">Завершити роботу оверлею та вимкнути фоновий міст із грою.</div>
+          </div>
+        </div>
+      </div>
+
+      <label class="close-remember-row">
+        <input id="closeRememberCheck" type="checkbox" />
+        <span>Запам'ятати мій вибір <small>(можна будь-коли змінити у «Налаштуваннях»)</small></span>
+      </label>
+
+      <div class="close-modal-footer">
+        <button id="closeModalCancelBtn" class="btn btn-ghost" type="button">Скасувати</button>
+        <button id="closeModalConfirmBtn" class="btn btn-primary" type="button">Підтвердити</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tactics 25-Player Grid Picker Modal (100% WebView2-safe, zero clipping) -->
+  <div id="rtPlayerModal" class="rt-modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="rt-modal-card">
+      <div class="rt-modal-head">
+        <div class="rt-modal-title-wrap">
+          <span id="rtModalSlotBadge" class="rt-modal-badge">Слот</span>
+          <h4 id="rtModalTitle" class="rt-modal-title">Оберіть гравця</h4>
+        </div>
+        <div class="rt-modal-tools">
+          <input id="rtModalSearch" class="rt-modal-search" type="text" placeholder="🔍 Пошук ніку або класу..." autocomplete="off" />
+          <label id="rtModalAutoNextLabel" class="rt-modal-autonext" title="Після вибору гравця автоматично переходити до наступного слота">
+            <input id="rtModalAutoNextCheck" type="checkbox" />
+            <span>⚡ Підряд</span>
+          </label>
+          <button id="rtModalCloseBtn" class="win-btn" type="button" title="Закрити (Esc)">✕</button>
+        </div>
+      </div>
+      <div id="rtModalBody" class="rt-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Floating Authentic WoW Tooltip -->
+  <div id="wowTooltip" class="wow-tooltip hidden"></div>
+
+  <script src="tauriBridge.js"></script>
+  <script src="app.js"></script>
+  <script src="tactics.js"></script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+# Runtime user data, cache, raid plans & WebView2 profiles
+/data/
+/dist-portable/
+/release/
+
+# Build outputs & dependencies
+/node_modules/
+/src-tauri/target/
+/src-tauri/gen/
+
+# Binaries & archives (distribute via GitHub Releases)
+*.exe
+*.dll
+*.zip
+*.msi
+*.nsis
+
+# Logs & OS junk
+*.log
+*.bak
+*.tmp
+.DS_Store
+Thumbs.db
+desktop.ini

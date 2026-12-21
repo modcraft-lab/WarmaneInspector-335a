@@ -1,0 +1,10 @@
+## Interface: 30300
+## Title: |cff38bdf8Warmane|r |cffe2b76bInspector|r
+## Notes: Hybrid Warmane Armory Raid Leader Inspector, Live Audit & Overlay Bridge (EN / UA)
+## Author: modcraft-lab
+## Version: 3.3.2
+## SavedVariables: WarmaneInspectorDB
+
+SyncDB.lua
+Locales.lua
+WarmaneInspector.lua
