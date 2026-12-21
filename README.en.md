@@ -93,20 +93,14 @@ Both parts work independently, and together form a two-way bridge without touchi
 
 ### Desktop Overlay (Tauri v2 + Rust)
 
-- **Inspect & Raid Audit:** 19 equipment slots, GearScore and average iLvl calculation, checks for missing enchants, empty sockets, `Eternal Belt Buckle`, Blacksmithing sockets, gem tiers (Meta / JC / Epic / Rare / Low), and genuine PvP items (ignoring PvP enchants/gems on PvE pieces). Assigns an `S / A / B / C / D` grade and formats a chat-ready summary.
-- **Talents & Glyphs:** displays both specs (including single-spec characters without Dual Talent Specialization), classifies all 30 WotLK specs accurately (distinguishing Bear vs Cat and Blood/Frost/Unholy Tank vs DPS from actual talent nodes), and detects raid cooldowns (`AM`, `DSac/DG`, `Mana Tide`, `PS`, `GS`, `AMZ`).
+- **Inspect & Audit:** 19 gear slots, GearScore and average iLvl, checks for missing enchants, empty sockets, belt buckle, Blacksmithing sockets, gem tiers, and PvP items (without false flags on PvP enchants/gems), `S–D` grade, and a chat-ready summary.
+- **Talents & Glyphs:** both specializations (including single-spec characters), accurate detection of all 30 WotLK specs (including Bear/Cat and DK Tank/DPS), and raid cooldowns (`AM`, `DSac`, `Mana Tide`, `PS`, `GS`, `AMZ`).
 - **WotLK Raids:** achievement and clear summary across ICC, RS, ToC/ToGC, Ulduar, Naxxramas, Onyxia, and VoA.
-- **Raid Builder (10 / 25-man):**
-  - Drag-and-drop groups 1–5 + bench, auto-grouping, full roster audit table, bidirectional WoW import/export (`WIRAID;` / `WIPLAN2;`).
-  - **14-Synergy WotLK Raid Buffs Matrix:** Bloodlust/Heroism, Battle Res, Paladins, MotW, Fortitude, Intellect, Horn/Shout, Replenishment, Spell Power buff, +5% Spell Crit, +5% Phys Crit, +20% Melee Haste, +13% Spell Damage, Misdirection/Tricks.
-- **Boss Tactics Studio (Blood-Queen Lana'thel & Sindragosa):**
-  - Interactive Lana'thel room map (`1000×680`) with uniform corner-badge player cards (class icon, spec icon, 4 selectable `B1–B5` bite badge styles, 6-yard spread ring toggle, role-aware auto-placement, drag-swap).
-  - **Bite Planner (`Bite 1 → Bite 5`):** candidate pool alongside the 5-wave bite tree, vampire lineage spotlight on hover, auto-assignment following Warmane ICC 25 priority (spec scaling, GS, PvP gear penalty, room proximity).
-  - **Phase Saves** for Lana'thel and Sindragosa (`25 NM / 10 NM / 10 HC`) enforcing WotLK 3.3.5a cooldowns (2m AM/DSac, 3m Fear Ward, 5m Mana Tide, 6m Hymn of Hope, 8m Divine Hymn/Tranquility) and real talent checks.
-  - Export to **HD PNG (copy to clipboard for Discord or save to file)** and **formatted text**.
-- **Guild Browser & Boss Fights:** trigram search across indexed realm guilds, faceted sidebar filters (class/spec/role/rank/online), batch scanning, and Warmane PvE Ladder boss kill logs.
-- **Loot Council:** ICC/RS item queues, cached player slot comparison, dry-streak counter, kill log, and event schedule.
-- **System Tray & Global Hotkey:** toggle with `Alt+I`, always-on-top pin, window opacity slider, optional Windows autostart.
+- **Raid Builder (10 / 25):** groups 1–5 + bench, auto-grouping, full roster audit table, 14 WotLK raid buffs/debuffs check, and WoW addon sync (`WIRAID;` / `WIPLAN2;`).
+- **Boss Tactics (Lana'thel & Sindragosa):** Lana'thel room positioning with drag-swap and 6-yard spread ring, bite order (`Bite 1–5`), raid cooldown assignments based on WotLK CDs and talents, and PNG/text export for Discord.
+- **Guilds & Boss Fights:** realm-wide guild search, roster filters (class/spec/role/rank/online), batch scanning, and Warmane PvE Ladder kill logs.
+- **Loot Council:** ICC/RS item queues, cached player slot comparison, dry-streak counter, kill log, and schedule.
+- **System Tray & Hotkey:** toggle with `Alt+I`, always-on-top pin, opacity slider, optional Windows autostart.
 
 ### In-Game Addon (`WarmaneInspector`)
 
